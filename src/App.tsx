@@ -17,7 +17,6 @@ import FinalCTA from "./components/FinalCTA";
 import Footer from "./components/Footer";
 import MobileFixedBar from "./components/MobileFixedBar";
 import WhatsAppFloat from "./components/WhatsAppFloat";
-import SocialProofNotification from "./components/SocialProofNotification";
 
 import { CONFIG } from "./config";
 import { initTracking } from "./lib/tracking";
@@ -130,9 +129,6 @@ export default function App() {
 
       {/* Scroll-activated desktop bottom float WhatsApp badge */}
       <WhatsAppFloat />
-
-      {/* Real-time social proof recent purchase notifications */}
-      <SocialProofNotification />
     </div>
   );
 }

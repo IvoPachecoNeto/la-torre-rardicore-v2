@@ -5,9 +5,82 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { motion } from "motion/react";
-import { Play, MessageSquare, Instagram, Heart, Send, MessageCircle, Bookmark, Volume2, VolumeX } from "lucide-react";
+import { Play, MessageSquare, Heart, Send, MessageCircle, Bookmark, Volume2, VolumeX } from "lucide-react";
 import { CONFIG } from "../config";
 import { handleWhatsAppClickTrack } from "../lib/tracking";
+
+interface VideoEmbedInfo {
+  type: 'youtube' | 'instagram' | 'vimeo' | 'html5';
+  embedUrl?: string;
+  videoUrl?: string;
+}
+
+function parseVideoUrl(rawUrl: string): VideoEmbedInfo {
+  if (!rawUrl) return { type: 'html5', videoUrl: '' };
+
+  let url = rawUrl.trim();
+
+  // Normalize local file paths (e.g. "public/media/videos/artist-video.mp4" or "media/videos/artist-video.mp4")
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    if (url.startsWith('/public/')) {
+      url = url.substring(7); // remove /public
+    } else if (url.startsWith('public/')) {
+      url = '/' + url.substring(7); // remove public/ and add /
+    } else if (!url.startsWith('/')) {
+      url = '/' + url;
+    }
+  }
+
+  // YouTube (standard, shorts, youtu.be, embed)
+  if (url.includes('youtube.com') || url.includes('youtu.be')) {
+    let videoId = '';
+    if (url.includes('shorts/')) {
+      videoId = url.split('shorts/')[1]?.split('?')[0]?.split('/')[0] || '';
+    } else if (url.includes('youtu.be/')) {
+      videoId = url.split('youtu.be/')[1]?.split('?')[0]?.split('/')[0] || '';
+    } else if (url.includes('watch?v=')) {
+      videoId = url.split('watch?v=')[1]?.split('&')[0]?.split('#')[0] || '';
+    } else if (url.includes('embed/')) {
+      videoId = url.split('embed/')[1]?.split('?')[0]?.split('/')[0] || '';
+    }
+    if (videoId) {
+      return {
+        type: 'youtube',
+        embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`,
+      };
+    }
+  }
+
+  // Instagram Reel or Post
+  if (url.includes('instagram.com/reel/') || url.includes('instagram.com/p/')) {
+    const parts = url.split('/');
+    const reelIndex = parts.findIndex(p => p === 'reel' || p === 'p');
+    if (reelIndex !== -1 && parts[reelIndex + 1]) {
+      const code = parts[reelIndex + 1];
+      return {
+        type: 'instagram',
+        embedUrl: `https://www.instagram.com/p/${code}/embed`,
+      };
+    }
+  }
+
+  // Vimeo
+  if (url.includes('vimeo.com')) {
+    const vimeoId = url.split('vimeo.com/')[1]?.split('?')[0]?.split('/')[0];
+    if (vimeoId) {
+      return {
+        type: 'vimeo',
+        embedUrl: `https://player.vimeo.com/video/${vimeoId}?autoplay=1`,
+      };
+    }
+  }
+
+  // Default HTML5 video (e.g. /media/videos/artist-video.mp4)
+  return {
+    type: 'html5',
+    videoUrl: url,
+  };
+}
 
 export default function ArtistVideo() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -15,12 +88,19 @@ export default function ArtistVideo() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
 
+  const videoInfo = parseVideoUrl(CONFIG.videoUrl);
+
   const handleCtaClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const url = handleWhatsAppClickTrack("Artist Video CTA");
     e.currentTarget.href = url;
   };
 
   const togglePlay = () => {
+    if (videoInfo.type !== 'html5') {
+      setIsPlaying(true);
+      return;
+    }
+
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
       videoRef.current.play().catch((err) => {
@@ -41,6 +121,7 @@ export default function ArtistVideo() {
   };
 
   useEffect(() => {
+    if (videoInfo.type !== 'html5') return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -52,7 +133,6 @@ export default function ArtistVideo() {
     video.addEventListener("pause", onPause);
     video.addEventListener("ended", onEnded);
 
-    // Initial mute status
     setIsMuted(video.muted);
 
     return () => {
@@ -60,7 +140,7 @@ export default function ArtistVideo() {
       video.removeEventListener("pause", onPause);
       video.removeEventListener("ended", onEnded);
     };
-  }, []);
+  }, [videoInfo.type]);
 
   return (
     <section className="relative overflow-hidden bg-slate-950 px-4 py-20 sm:px-6 lg:px-8" ref={containerRef}>
@@ -76,22 +156,41 @@ export default function ArtistVideo() {
               onClick={togglePlay}
               className="relative aspect-[9/16] w-full max-w-[290px] sm:max-w-[330px] overflow-hidden rounded-3xl border-4 border-slate-800 bg-neutral-950 shadow-[0_0_30px_rgba(239,68,68,0.15)] group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:border-red-600/50"
             >
-              {/* Native HTML5 Video element */}
-              <video
-                ref={videoRef}
-                src={CONFIG.videoUrl}
-                poster={CONFIG.djPhotoUrl}
-                playsInline
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${isPlaying ? "opacity-100" : "opacity-45"}`}
-              />
+              {/* Embed Iframe (YouTube, Instagram Reel, Vimeo) */}
+              {videoInfo.type !== 'html5' && isPlaying ? (
+                <iframe
+                  src={videoInfo.embedUrl}
+                  title="Convite do DJ Zóio"
+                  className="absolute inset-0 h-full w-full border-0 rounded-2xl"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : videoInfo.type !== 'html5' ? (
+                /* Poster for Iframe link prior to click */
+                <img
+                  src={CONFIG.djPhotoUrl}
+                  alt="DJ Zóio Convite"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 h-full w-full object-cover opacity-60 transition-opacity duration-300"
+                />
+              ) : (
+                /* Native HTML5 Video element */
+                <video
+                  ref={videoRef}
+                  src={CONFIG.videoUrl}
+                  poster={CONFIG.djPhotoUrl}
+                  playsInline
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${isPlaying ? "opacity-100" : "opacity-45"}`}
+                />
+              )}
 
-              {/* Instagram Brand Gradient overlay (hidden when playing to allow full video view) */}
+              {/* Gradient overlay when paused */}
               {!isPlaying && (
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/80 opacity-90 transition-opacity z-10" />
               )}
 
-              {/* Instagram UI Overlay - Top Bar */}
-              <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-20">
+              {/* Top Bar Overlay */}
+              <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-20 pointer-events-none">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-full border border-red-500 p-[1.5px] bg-gradient-to-tr from-yellow-500 via-red-500 to-purple-500">
                     <img 
@@ -135,42 +234,45 @@ export default function ArtistVideo() {
               )}
 
               {/* Instagram UI Overlay - Bottom Reel Info */}
-              <div className="absolute bottom-4 left-4 right-4 z-20">
-                {/* Real interactive Mute/Unmute toggle */}
-                <div className="flex justify-end mb-2">
-                  <button
-                    type="button"
-                    onClick={toggleMute}
-                    className="rounded-full bg-black/60 hover:bg-black/80 text-white p-2 border border-white/15 active:scale-90 transition-transform shadow-md"
-                    title={isMuted ? "Ativar som" : "Desativar som"}
-                  >
-                    {isMuted ? (
-                      <VolumeX className="h-4 w-4 text-red-400" />
-                    ) : (
-                      <Volume2 className="h-4 w-4 text-white" />
-                    )}
-                  </button>
-                </div>
+              {!isPlaying && (
+                <div className="absolute bottom-4 left-4 right-4 z-20 pointer-events-none">
+                  {videoInfo.type === 'html5' && (
+                    <div className="flex justify-end mb-2 pointer-events-auto">
+                      <button
+                        type="button"
+                        onClick={toggleMute}
+                        className="rounded-full bg-black/60 hover:bg-black/80 text-white p-2 border border-white/15 active:scale-90 transition-transform shadow-md"
+                        title={isMuted ? "Ativar som" : "Desativar som"}
+                      >
+                        {isMuted ? (
+                          <VolumeX className="h-4 w-4 text-red-400" />
+                        ) : (
+                          <Volume2 className="h-4 w-4 text-white" />
+                        )}
+                      </button>
+                    </div>
+                  )}
 
-                {/* Simulated Like, Comment, Share Tray */}
-                <div className="flex items-center justify-between mb-3 text-white border-t border-white/5 pt-3">
-                  <div className="flex items-center gap-3">
-                    <Heart className="h-4 w-4 text-red-500 fill-red-500" />
-                    <MessageCircle className="h-4 w-4" />
-                    <Send className="h-4 w-4" />
+                  {/* Simulated Like, Comment, Share Tray */}
+                  <div className="flex items-center justify-between mb-3 text-white border-t border-white/5 pt-3">
+                    <div className="flex items-center gap-3">
+                      <Heart className="h-4 w-4 text-red-500 fill-red-500" />
+                      <MessageCircle className="h-4 w-4" />
+                      <Send className="h-4 w-4" />
+                    </div>
+                    <Bookmark className="h-4 w-4 text-slate-300" />
                   </div>
-                  <Bookmark className="h-4 w-4 text-slate-300" />
-                </div>
 
-                {/* Simulated Caption */}
-                <div className="text-left text-white text-[10px]">
-                  <p className="font-bold">djzoio</p>
-                  <p className="text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
-                    O RECADO FOI DADO! 🔥 Dia {CONFIG.shortDateStr} Curitiba vai tremer. Minha despedida oficial do Brasil no La Torre Sport Bar...
-                  </p>
-                  <p className="text-red-500 font-semibold mt-1 text-[9px]">Ver tradução</p>
+                  {/* Caption */}
+                  <div className="text-left text-white text-[10px]">
+                    <p className="font-bold">djzoio</p>
+                    <p className="text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
+                      O RECADO FOI DADO! 🔥 Dia {CONFIG.shortDateStr} Curitiba vai tremer. Minha despedida oficial do Brasil no La Torre Sport Bar...
+                    </p>
+                    <p className="text-red-500 font-semibold mt-1 text-[9px]">Ver tradução</p>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
@@ -213,4 +315,5 @@ export default function ArtistVideo() {
     </section>
   );
 }
+
 

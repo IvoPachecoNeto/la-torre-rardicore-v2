@@ -91,7 +91,14 @@ export const CONFIG: EventConfig = {
   djPhotoUrl: "/media/images/dj-photo.jpg",
   videoPlaceholderUrl: "/media/images/video-placeholder.jpg",
 
-  // Vídeo vertical do artista. Suba o arquivo .mp4 em public/media/videos/artist-video.mp4
+  // =========================================================================
+  // COMO E ONDE COLOCAR O VÍDEO DO ARTISTA:
+  // 1. Arquivo local (.mp4): Suba seu vídeo para public/media/videos/artist-video.mp4
+  //    e use: videoUrl: "/media/videos/artist-video.mp4"
+  // 2. Link do YouTube ou Shorts: videoUrl: "https://www.youtube.com/watch?v=XYZ..." ou "https://youtube.com/shorts/XYZ..."
+  // 3. Link do Instagram Reel: videoUrl: "https://www.instagram.com/reel/XYZ..."
+  // 4. Link direto MP4 da web: videoUrl: "https://meusite.com/video.mp4"
+  // =========================================================================
   videoUrl: "/media/videos/artist-video.mp4",
 
   venuePhotos: [
