@@ -129,6 +129,6 @@ export const CONFIG: EventConfig = {
   metaPixelId: "900190973124505", // Meta Pixel Account ID
   gaMeasurementId: "", // Owner can insert e.g. "G-XXXXXXXXXX"
   
-  instagramUrl: "https://instagram.com", // Replace with real La Torre instagram
+  instagramUrl: "https://https://www.instagram.com/latorresportbar/", // Replace with real La Torre instagram
   facebookUrl: "https://facebook.com",
 };
